@@ -1,6 +1,9 @@
 import cv2
 import numpy as np
 
+# TODO Use Euler number (should be 1 because 1 object - 0 holes);
+# TODO Find the color average and see if it roughly matches green (what if lighting is imperfect?)
+# TODO What if cards are disjoint? (Four possible cases: aligned joined, joined at an angle, aligned disjoint and disjoint at an angle)
 def calculate_scat_score(frame, contour):
     fcY = frame.shape[0] // 2
     fcX = frame.shape[1] // 2
@@ -61,7 +64,7 @@ def find_scat_position(frame):
 
     epsilon = 0.01 * cv2.arcLength(best_scat_contour, True)
     approx = cv2.approxPolyDP(best_scat_contour, epsilon, True)
-    cv2.drawContours(img, [approx], -1, tuple(np.random.random(size=3) * 256), -1)
+    # cv2.drawContours(img, [approx], -1, tuple(np.random.random(size=3) * 256), -1)
     # cv2.imshow("WAH", img)
 
     M = cv2.moments(best_scat_contour)
@@ -69,9 +72,9 @@ def find_scat_position(frame):
     cY = int(M["m01"] / M["m00"])
     return cX, cY
 
-def mark_scat_position(frame, scat_position):
-    cv2.circle(frame, center=(scat_position[0], scat_position[1]), radius=8, color=(0, 127, 0), thickness=-1)
+def mark_scat_position(ovarlays_frame, scat_position):
+    cv2.circle(ovarlays_frame, center=(scat_position[0], scat_position[1]), radius=8, color=(0, 127, 0), thickness=-1)
 
     text_size = cv2.getTextSize("Scat", cv2.FONT_HERSHEY_SIMPLEX, 1, 2)[0]
     textX = text_size[0] // 2
-    cv2.putText(frame, "Scat", (scat_position[0] - textX, scat_position[1] + 42), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 0), 2)
+    cv2.putText(ovarlays_frame, "Scat", (scat_position[0] - textX, scat_position[1] + 42), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 0, 0), 2)

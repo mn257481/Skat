@@ -1,6 +1,7 @@
 import cv2
 import numpy as np
 import scat
+import players
 
 if __name__ == "__main__":
     file_name = '../demos/1.mp4'
@@ -21,10 +22,13 @@ if __name__ == "__main__":
 
         # Capture frame-by-frame
         ret, frame = cap.read()
+        ovarlays_frame = frame.copy()
 
-        scat.mark_scat_position(frame, scat_position)
+        scat.mark_scat_position(ovarlays_frame, scat_position)
 
-        cv2.imshow('Game', frame)
+        players.test_card_detection(frame, ovarlays_frame)
+
+        # cv2.imshow('Game', frame)
         # define q as the exit button
         if cv2.waitKey(25) & 0xFF == ord('q'):
             break

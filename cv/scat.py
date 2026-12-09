@@ -36,7 +36,7 @@ def find_scat_position(frame):
 
     blurred = cv2.blur(imgray, (3, 3))
 
-    cv2.imshow("A", blurred)
+    # cv2.imshow("A", blurred)
 
     thresh = cv2.adaptiveThreshold(blurred, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
                                                cv2.THRESH_BINARY_INV, 63, 3)
@@ -46,7 +46,7 @@ def find_scat_position(frame):
     img = cv2.cvtColor(closing, cv2.COLOR_GRAY2BGR)
 
     contours, hierarchy = cv2.findContours(closing, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
-    print(f"Amount of countours: {len(contours)}")
+    # print(f"Amount of countours: {len(contours)}")
 
     # Find the most rectangular and closest to the center
     best_scat_contour = contours[0]
@@ -57,12 +57,12 @@ def find_scat_position(frame):
         if score > best_scat_score:
             best_scat_contour = contour
             best_scat_score = score
-            print(best_scat_score)
+            # print(best_scat_score)
 
     epsilon = 0.01 * cv2.arcLength(best_scat_contour, True)
     approx = cv2.approxPolyDP(best_scat_contour, epsilon, True)
     cv2.drawContours(img, [approx], -1, tuple(np.random.random(size=3) * 256), -1)
-    cv2.imshow("WAH", img)
+    # cv2.imshow("WAH", img)
 
     M = cv2.moments(best_scat_contour)
     cX = int(M["m10"] / M["m00"])

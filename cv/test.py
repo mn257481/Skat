@@ -4,7 +4,7 @@ import scat
 import players
 
 if __name__ == "__main__":
-    file_name = '../demos/1.mp4'
+    file_name = '../demos/2.mp4'
 
     # Creating a VideoCapture object to read the video
     cap = cv2.VideoCapture(file_name)

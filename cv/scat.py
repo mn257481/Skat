@@ -46,7 +46,7 @@ def find_scat_position(frame):
     contours, hierarchy = cv2.findContours(only_white_gray, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
     for idx in range(len(contours)):
         cv2.drawContours(only_white, contours, idx, tuple(np.random.random(size=3) * 256), -1)
-    cv2.imshow("closing", only_white)
+    # cv2.imshow("closing", only_white)
     # print(f"Amount of countours: {len(contours)}")
 
     # Find the most rectangular and closest to the center

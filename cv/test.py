@@ -28,7 +28,7 @@ if __name__ == "__main__":
 
         players.test_card_detection(frame, ovarlays_frame)
 
-        # cv2.imshow('Game', frame)
+        cv2.imshow('Game', ovarlays_frame)
         # define q as the exit button
         if cv2.waitKey(25) & 0xFF == ord('q'):
             break

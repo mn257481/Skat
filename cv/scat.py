@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import utils
 
 # TODO Use Euler number (should be 1 because 1 object - 0 holes);
 # TODO Find the color average and see if it roughly matches green (what if lighting is imperfect?)
@@ -65,10 +66,7 @@ def find_scat_position(frame):
     # cv2.drawContours(img, [approx], -1, tuple(np.random.random(size=3) * 256), -1)
     # cv2.imshow("WAH", img)
 
-    M = cv2.moments(best_scat_contour)
-    cX = int(M["m10"] / M["m00"])
-    cY = int(M["m01"] / M["m00"])
-    return cX, cY
+    return utils.get_contour_center(best_scat_contour)
 
 def mark_scat_position(ovarlays_frame, scat_position):
     cv2.circle(ovarlays_frame, center=(scat_position[0], scat_position[1]), radius=8, color=(0, 127, 0), thickness=-1)

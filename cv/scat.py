@@ -1,5 +1,6 @@
 import cv2
 import numpy as np
+import utils
 
 # TODO Use Euler number (should be 1 because 1 object - 0 holes);
 # TODO Find the color average and see if it roughly matches green (what if lighting is imperfect?)
@@ -10,7 +11,7 @@ def calculate_scat_score(frame, contour):
 
     # Needs to be bigger than a couple pixels
     area = cv2.contourArea(contour)
-    if area < 64:
+    if area < 128:
         return 0
 
     # Distance of the contour's center to the center of the frame
@@ -37,18 +38,16 @@ def calculate_scat_score(frame, contour):
 def find_scat_position(frame):
     imgray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
 
-    blurred = cv2.blur(imgray, (3, 3))
+    blurred = cv2.blur(frame, (3, 3))
 
-    # cv2.imshow("A", blurred)
+    # Only include white parts
+    only_white = utils.threshold_individual_channels(blurred, 100, 100, 100)
+    only_white_gray = cv2.cvtColor(only_white, cv2.COLOR_BGR2GRAY)
 
-    thresh = cv2.adaptiveThreshold(blurred, 255, cv2.ADAPTIVE_THRESH_MEAN_C,
-                                               cv2.THRESH_BINARY_INV, 63, 3)
-
-    kernel = np.ones((12, 12), np.uint8)
-    closing = cv2.morphologyEx(thresh, cv2.MORPH_CLOSE, kernel)
-    img = cv2.cvtColor(closing, cv2.COLOR_GRAY2BGR)
-
-    contours, hierarchy = cv2.findContours(closing, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+    contours, hierarchy = cv2.findContours(only_white_gray, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
+    for idx in range(len(contours)):
+        cv2.drawContours(only_white, contours, idx, tuple(np.random.random(size=3) * 256), -1)
+    # cv2.imshow("closing", only_white)
     # print(f"Amount of countours: {len(contours)}")
 
     # Find the most rectangular and closest to the center

@@ -1,6 +1,5 @@
 import cv2
 import numpy as np
-import utils
 
 # TODO Use Euler number (should be 1 because 1 object - 0 holes);
 # TODO Find the color average and see if it roughly matches green (what if lighting is imperfect?)
@@ -41,13 +40,13 @@ def find_scat_position(frame):
     blurred = cv2.blur(frame, (3, 3))
 
     # Only include white parts
-    only_white = utils.threshold_individual_channels(blurred, 100, 100, 100)
-    only_white_gray = cv2.cvtColor(only_white, cv2.COLOR_BGR2GRAY)
+    only_white_gray = cv2.inRange(blurred, np.array([100, 100, 100]), np.array([255, 255, 255]))
+    only_white = cv2.cvtColor(only_white_gray, cv2.COLOR_GRAY2BGR)
 
     contours, hierarchy = cv2.findContours(only_white_gray, cv2.RETR_TREE, cv2.CHAIN_APPROX_SIMPLE)
     for idx in range(len(contours)):
         cv2.drawContours(only_white, contours, idx, tuple(np.random.random(size=3) * 256), -1)
-    # cv2.imshow("closing", only_white)
+    cv2.imshow("closing", only_white)
     # print(f"Amount of countours: {len(contours)}")
 
     # Find the most rectangular and closest to the center

@@ -1,180 +1,150 @@
 import json
-from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple
 
 
-@dataclass
+# Punkty za poszczególne rangi w skacie
+PUNKTY_KART = {
+    "A": 11,
+    "10": 10,
+    "O": 3,
+    "K": 4,
+    "U": 2,
+    "9": 0,
+    "8": 0,
+    "7": 0,
+}
+
+# Kolejność siły zwykłych kart (od najsłabszej do najsilniejszej)
+SILA_ZWYKLYCH_KART = ["7", "8", "9", "K", "10", "O", "A"]
+
+# Siła Unterów: Schellen (1) < Herz (2) < Grün (3) < Eichel (4)
+SILA_UNTEROW = {
+    "S": 1,
+    "H": 2,
+    "G": 3,
+    "E": 4,
+}
+
+# Wartości bazowe kolorów w talii niemieckiej
+BAZOWE_WARTOSCI = {
+    "S": 9,
+    "H": 10,
+    "G": 11,
+    "E": 12,
+    "GRAND": 24,
+    "NULL": 23,
+}
+
+POPRAWNE_RANGI = {"7", "8", "9", "K", "10", "O", "A", "U"}
+POPRAWNE_KOLORY = {"E", "G", "H", "S"}
+
+
 class Card:
-    """Reprezentuje kartę z talii niemieckiej w skacie: ranga i kolor."""
+    """Prosta klasa reprezentująca kartę z talii niemieckiej."""
 
-    rank: str  # "7", "8", "9", "K", "10", "O", "A", "U"
-    suit: str  # "E" (Eichel), "G" (Grün), "H" (Herz), "S" (Schellen)
+    def __init__(self, rank, suit):
+        self.rank = rank.upper().strip()
+        self.suit = suit.upper().strip()
 
-    VALID_RANKS = {"7", "8", "9", "K", "10", "O", "A", "U"}
-    VALID_SUITS = {"E", "G", "H", "S"}
+        if self.rank not in POPRAWNE_RANGI:
+            raise ValueError(f"Nieprawidłowa ranga: {self.rank}")
+        if self.suit not in POPRAWNE_KOLORY:
+            raise ValueError(f"Nieprawidłowy kolor: {self.suit}")
 
-    CARD_POINTS: Dict[str, int] = field(
-        default_factory=lambda: {
-            "A": 11,
-            "10": 10,
-            "O": 3,
-            "K": 4,
-            "U": 2,
-            "9": 0,
-            "8": 0,
-            "7": 0,
-        },
-        init=False,
-        repr=False,
-    )
+    def points(self):
+        return PUNKTY_KART[self.rank]
 
-    # Siła zwykłych kart (bez Unterów) w kolejności od najsłabszej do najsilniejszej:
-    # 7 < 8 < 9 < K < 10 < O < A
-    NON_UNTER_ORDER: List[str] = field(
-        default_factory=lambda: ["7", "8", "9", "K", "10", "O", "A"],
-        init=False,
-        repr=False,
-    )
-
-    # Siła Unterów: Schellen < Herz < Grün < Eichel
-    UNTER_ORDER: Dict[str, int] = field(
-        default_factory=lambda: {"S": 1, "H": 2, "G": 3, "E": 4},
-        init=False,
-        repr=False,
-    )
-
-    def __post_init__(self) -> None:
-        self.rank = self.rank.upper().strip()
-        self.suit = self.suit.upper().strip()
-        if self.rank not in self.VALID_RANKS:
-            raise ValueError(f"Nieprawidłowa ranga karty dla talii niemieckiej: {self.rank}")
-        if self.suit not in self.VALID_SUITS:
-            raise ValueError(f"Nieprawidłowy kolor karty dla talii niemieckiej: {self.suit}")
-
-    @property
-    def points(self) -> int:
-        return self.CARD_POINTS[self.rank]
-
-    @property
-    def is_unter(self) -> bool:
+    def is_unter(self):
         return self.rank == "U"
 
-    def is_trump(self, game_type: str, trump_suit: Optional[str]) -> bool:
-        """W grach atutowych atutem są Untery oraz karty wybranego koloru atutowego."""
+    def is_trump(self, game_type, trump_suit):
         if game_type == "grand":
             return self.is_unter
         if game_type == "suit":
-            return self.is_unter or (self.suit == trump_suit)
-        return False  # np. "null"
+            return self.is_unter or self.suit == trump_suit
+        return False
 
-    def effective_suit(self, game_type: str, trump_suit: Optional[str]) -> str:
-        """W grach atutowych Unter należy do osobnej grupy 'TRUMP'."""
+    def effective_suit(self, game_type, trump_suit):
         if self.is_trump(game_type, trump_suit):
             return "TRUMP"
         return self.suit
 
-    def strength_in_trick(
-        self,
-        lead_suit: str,
-        game_type: str,
-        trump_suit: Optional[str],
-    ) -> int:
-        """Zwraca liczbową siłę karty w bieżącej lewie (wyższa = mocniejsza)."""
+    # Obliczanie siły karty w danej lewie
+    def strength_in_trick(self, lead_suit, game_type, trump_suit):
+        # Najmocniejsze są zawsze Untery (w grach atutowych)
         if self.is_unter:
-            return 100 + self.UNTER_ORDER[self.suit]
+            return 100 + SILA_UNTEROW[self.suit]
 
+        # Potem zwykłe karty w kolorze atutowym
         if game_type == "suit" and self.suit == trump_suit:
-            return 50 + self.NON_UNTER_ORDER.index(self.rank)
+            return 50 + SILA_ZWYKLYCH_KART.index(self.rank)
 
+        # Potem karty w kolorze wyjścia
         if self.effective_suit(game_type, trump_suit) == lead_suit:
-            return 10 + self.NON_UNTER_ORDER.index(self.rank)
+            return 10 + SILA_ZWYKLYCH_KART.index(self.rank)
 
-        # Karta ani nie bije atutem, ani nie odpowiada do koloru wyjścia
+        # Karta nie bije i nie pasuje do koloru wyjścia
         return -1
 
-    def to_dict(self) -> Dict[str, str]:
-        return {"rank": self.rank, "suit": self.suit}
-
-    def __str__(self) -> str:
+    def __str__(self):
         return f"{self.rank}{self.suit}"
 
 
 class SkatHandEvaluator:
-    """Obsługuje licytację, ocenę ruchów w lewie, punkty oraz zapis rozdania do pliku."""
+    """evaluator rozdania w skacie z zapisem stanu do JSON."""
 
-    # Standardowe wartości bazowe gier w skacie (talia niemiecka)
-    BASE_GAME_VALUES: Dict[str, int] = {
-        "S": 9,      # Schellen
-        "H": 10,     # Herz
-        "G": 11,     # Grün
-        "E": 12,     # Eichel
-        "GRAND": 24, # Grand
-        "NULL": 23,  # Null (uproszczone)
-    }
-
-    def __init__(
-        self,
-        filename: str,
-        players: Optional[List[str]] = None,
-        player_hands: Optional[Dict[str, List[Tuple[str, str]]]] = None,
-    ) -> None:
+    def __init__(self, filename, players=None, player_hands=None):
         self.filepath = Path(filename)
-        self.players: List[str] = players if players else ["P1", "P2", "P3"]
 
-        # Opcjonalne ręce graczy: {"P1": [("A", "E"), ("K", "H"), ...]}
-        self.hands: Dict[str, List[Card]] = {}
+        if players:
+            self.players = list(players)
+        else:
+            self.players = ["P1", "P2", "P3"]
+
+        self.hands = {}
         if player_hands:
             for player, cards in player_hands.items():
-                self.hands[player] = [Card(rank=r, suit=s) for r, s in cards]
+                self.hands[player] = [Card(r, s) for r, s in cards]
 
-        self.next_player: Optional[str] = None
+        self.next_player = None
 
-        # Stan licytacji
-        self.bids_log: List[Dict[str, object]] = []
-        self.highest_bid: int = 0
-        self.highest_bidder: Optional[str] = None
-        self.passed_players: set[str] = set()
-        self.bidding_finished: bool = False
+        # Licytacja
+        self.bids_log = []
+        self.highest_bid = 0
+        self.highest_bidder = None
+        self.passed_players = set()
+        self.bidding_finished = False
 
-        # Parametry gry ustalone po licytacji
-        self.declarer: Optional[str] = None
-        self.game_type: str = "suit"  # "suit" | "grand" | "null"
-        self.trump_suit: Optional[str] = None  # "E", "G", "H", "S" dla game_type="suit"
-        self.contract_value: int = 0
+        # Kontrakt
+        self.declarer = None
+        self.game_type = "suit"
+        self.trump_suit = None
+        self.contract_value = 0
 
-        # Stan bieżącej lewy i całego rozdania
-        self.current_trick: List[Tuple[str, Card]] = []
-        self.played_cards: List[Card] = []
-        self.tricks_history: List[Dict[str, object]] = []
-        self.player_points: Dict[str, int] = {p: 0 for p in self.players}
-        self.trick_number: int = 0
+        # Lewy i punkty
+        self.current_trick = []
+        self.played_cards = []
+        self.tricks_history = []
+        self.player_points = {}
+        for player in self.players:
+            self.player_points[player] = 0
+        self.trick_number = 0
 
-        self._save_state()
+        self.save_state()
 
-    def handle_bid(
-        self,
-        player: str,
-        action: str,
-        bid_value: Optional[int] = None,
-    ) -> Dict[str, object]:
-        """
-        Obsługuje ruch w licytacji.
-        action: "bid" (przebicie/deklaracja wartości) lub "pass" (pas).
-        Zwraca słownik ze statusem ruchu i aktualnym stanem licytacji.
-        """
+    # Obsługa licytacji
+    def handle_bid(self, player, action, bid_value=None):
         if player not in self.players:
             return {"valid": False, "reason": "Nieznany gracz"}
 
         if self.bidding_finished:
             return {"valid": False, "reason": "Licytacja została już zakończona"}
 
-        action_clean = action.lower().strip()
+        action = action.lower().strip()
 
-        if action_clean == "pass":
+        if action == "pass":
             self.passed_players.add(player)
-            entry = {"player": player, "action": "pass", "bid_value": None}
-            self.bids_log.append(entry)
+            self.bids_log.append({"player": player, "action": "pass", "bid_value": None})
 
             active_players = [p for p in self.players if p not in self.passed_players]
             if len(active_players) <= 1:
@@ -183,7 +153,7 @@ class SkatHandEvaluator:
                     self.highest_bidder = active_players[0]
                     self.highest_bid = 18
 
-            self._save_state()
+            self.save_state()
             return {
                 "valid": True,
                 "bidding_finished": self.bidding_finished,
@@ -191,8 +161,8 @@ class SkatHandEvaluator:
                 "highest_bidder": self.highest_bidder,
             }
 
-        if action_clean == "bid":
-            if bid_value is None or not isinstance(bid_value, int):
+        if action == "bid":
+            if not isinstance(bid_value, int):
                 return {"valid": False, "reason": "Podaj poprawną wartość licytacji (int)"}
 
             if player in self.passed_players:
@@ -207,7 +177,7 @@ class SkatHandEvaluator:
             self.highest_bid = bid_value
             self.highest_bidder = player
             self.bids_log.append({"player": player, "action": "bid", "bid_value": bid_value})
-            self._save_state()
+            self.save_state()
 
             return {
                 "valid": True,
@@ -218,26 +188,25 @@ class SkatHandEvaluator:
 
         return {"valid": False, "reason": "Nieznana akcja licytacji (użyj 'bid' lub 'pass')"}
 
-    def set_contract(
-        self,
-        declarer: str,
-        game_type: str,
-        trump_suit: Optional[str] = None,
-    ) -> Dict[str, object]:
-        """Ustawia rodzaj gry wybranej przez rozgrywającego po zakończeniu licytacji."""
-        game_type_clean = game_type.lower().strip()
-        if game_type_clean not in {"suit", "grand", "null"}:
+    # Ustalenie kontraktu (wyniki licytacji)
+    def set_contract(self, declarer, game_type, trump_suit=None):
+        game_type = game_type.lower().strip()
+        if game_type not in {"suit", "grand", "null"}:
             return {"valid": False, "reason": "Niepoprawny typ gry ('suit', 'grand', 'null')"}
 
-        trump_clean = trump_suit.upper().strip() if trump_suit else None
-        if game_type_clean == "suit" and trump_clean not in Card.VALID_SUITS:
+        clean_trump = trump_suit.upper().strip() if trump_suit else None
+        if game_type == "suit" and clean_trump not in POPRAWNE_KOLORY:
             return {"valid": False, "reason": "Dla gry kolorowej podaj trump_suit ('E', 'G', 'H', 'S')"}
 
         self.declarer = declarer
-        self.game_type = game_type_clean
-        self.trump_suit = trump_clean if game_type_clean == "suit" else None
+        self.game_type = game_type
+        if game_type == "suit":
+            self.trump_suit = clean_trump
+        else:
+            self.trump_suit = None
+
         self.contract_value = max(self.highest_bid, 18)
-        self._save_state()
+        self.save_state()
 
         return {
             "valid": True,
@@ -247,60 +216,58 @@ class SkatHandEvaluator:
             "contract_value": self.contract_value,
         }
 
-    def _is_move_valid(self, player: str, card: Card) -> Tuple[bool, str]:
-        """Sprawdza czy rzucona karta jest legalna w danym momencie."""
+
+    def check_move(self, player, card):
         if player not in self.players:
             return False, "Nieznany gracz"
 
         if self.next_player is not None and player != self.next_player:
-            return False, f"Nieprawidłowa kolejność ruchu: teraz ruch ma {self.next_player}, a zagrał {player}"
+            return False, f"Teraz ruch ma {self.next_player}, a zagrał {player}"
 
         if len(self.current_trick) >= 3:
             return False, "Bieżąca lewa jest już pełna"
 
-        if any(p == player for p, _ in self.current_trick):
-            return False, "Gracz zagrał już w tej lewie"
+        for p, _ in self.current_trick:
+            if p == player:
+                return False, "Gracz zagrał już w tej lewie"
 
-        if any(str(c) == str(card) for c in self.played_cards):
-            return False, f"Karta {card} została już użyta w tym rozdaniu"
+        for played in self.played_cards:
+            if str(played) == str(card):
+                return False, f"Karta {card} została już użyta"
 
         if player in self.hands:
             hand = self.hands[player]
-            if not any(str(c) == str(card) for c in hand):
+            has_card = any(str(c) == str(card) for c in hand)
+            if not has_card:
                 return False, f"Gracz {player} nie ma karty {card} na ręce"
 
-            if self.current_trick:
+            if len(self.current_trick) > 0:
                 lead_card = self.current_trick[0][1]
                 lead_suit = lead_card.effective_suit(self.game_type, self.trump_suit)
                 has_lead_suit = any(
                     c.effective_suit(self.game_type, self.trump_suit) == lead_suit
                     for c in hand
                 )
-                if has_lead_suit and card.effective_suit(self.game_type, self.trump_suit) != lead_suit:
+                card_suit = card.effective_suit(self.game_type, self.trump_suit)
+                if has_lead_suit and card_suit != lead_suit:
                     return False, f"Obowiązek dołożenia do koloru wyjścia ({lead_suit})"
 
         return True, "OK"
 
-    def play_card(self, player: str, rank: str, suit: str) -> Dict[str, object]:
-        """
-        Obsługuje ruch w grze normalnej dla podanego gracza i karty.
-        Zwraca:
-          - valid: czy ruch był poprawny
-          - trick_points: punkty zdobyte w ukończonej lewie (lub 0, jeśli lewa trwa)
-          - trick_winner: gracz, który wygrał lewę (lub None, jeśli lewa trwa)
-        """
+    # Zagranie karty przez gracza
+    def play_card(self, player, rank, suit):
         try:
-            card = Card(rank=rank, suit=suit)
-        except ValueError as exc:
+            card = Card(rank, suit)
+        except ValueError as err:
             return {
                 "valid": False,
-                "reason": str(exc),
+                "reason": str(err),
                 "trick_points": 0,
                 "trick_winner": None,
             }
 
-        valid, reason = self._is_move_valid(player, card)
-        if not valid:
+        ok, reason = self.check_move(player, card)
+        if not ok:
             return {
                 "valid": False,
                 "reason": reason,
@@ -315,42 +282,49 @@ class SkatHandEvaluator:
         self.played_cards.append(card)
 
         trick_points = 0
-        trick_winner: Optional[str] = None
+        trick_winner = None
 
+        # Wszyscy gracze wyłożyli karty na lewę
         if len(self.current_trick) == 3:
             self.trick_number += 1
             lead_suit = self.current_trick[0][1].effective_suit(self.game_type, self.trump_suit)
 
-            best_player, _ = max(
-                self.current_trick,
-                key=lambda item: item[1].strength_in_trick(
-                    lead_suit=lead_suit,
-                    game_type=self.game_type,
-                    trump_suit=self.trump_suit,
-                ),
+            # Szukanie najmocniejszej karty w lewie
+            best_player = self.current_trick[0][0]
+            best_strength = self.current_trick[0][1].strength_in_trick(
+                lead_suit, self.game_type, self.trump_suit
             )
+
+            for p, c in self.current_trick[1:]:
+                strength = c.strength_in_trick(lead_suit, self.game_type, self.trump_suit)
+                if strength > best_strength:
+                    best_strength = strength
+                    best_player = p
 
             trick_winner = best_player
-            trick_points = sum(c.points for _, c in self.current_trick)
+            for _, c in self.current_trick:
+                trick_points += c.points()
+
+            # Dodanie punktów dla gracza
             self.player_points[trick_winner] += trick_points
 
-            self.tricks_history.append(
-                {
-                    "trick_number": self.trick_number,
-                    "cards": [
-                        {"player": p, "card": str(c), "points": c.points}
-                        for p, c in self.current_trick
-                    ],
-                    "winner": trick_winner,
-                    "points": trick_points,
-                }
-            )
+            cards_summary = []
+            for p, c in self.current_trick:
+                cards_summary.append({"player": p, "card": str(c), "points": c.points()})
+
+            self.tricks_history.append({
+                "trick_number": self.trick_number,
+                "cards": cards_summary,
+                "winner": trick_winner,
+                "points": trick_points,
+            })
+
             self.current_trick = []
             self.next_player = trick_winner
         else:
-            self._advance_turn()
+            self.advance_turn()
 
-        self._save_state()
+        self.save_state()
 
         return {
             "valid": True,
@@ -359,22 +333,31 @@ class SkatHandEvaluator:
             "trick_winner": trick_winner,
         }
 
-    def get_final_result(self) -> Dict[str, object]:
-        """
-        Zwraca podsumowanie punktów wszystkich graczy oraz wskazuje zwycięzcę rozdania.
-        W skacie rozgrywający potrzebuje co najmniej 61 ze 120 oczek, aby wygrać kontrakt.
-        """
+    # Ustalanie który gracz następny ma wyłożyć kartę
+    def advance_turn(self):
+        if self.next_player is None:
+            return
+        idx = self.players.index(self.next_player)
+        self.next_player = self.players[(idx + 1) % len(self.players)]
+
+    def get_final_result(self):
         defenders = [p for p in self.players if p != self.declarer]
-        defenders_points = sum(self.player_points[p] for p in defenders)
-        declarer_points = self.player_points[self.declarer] if self.declarer else 0
+        defenders_points = 0
+        for p in defenders:
+            defenders_points += self.player_points[p]
 
         if self.declarer:
+            declarer_points = self.player_points[self.declarer]
             declarer_won = declarer_points >= 61
-            round_winner = self.declarer if declarer_won else ", ".join(defenders)
+            if declarer_won:
+                round_winner = self.declarer
+            else:
+                round_winner = ", ".join(defenders)
         else:
+            declarer_points = 0
+            declarer_won = False
             max_pts = max(self.player_points.values()) if self.player_points else 0
             top_players = [p for p, pts in self.player_points.items() if pts == max_pts]
-            declarer_won = False
             round_winner = ", ".join(top_players)
 
         result = {
@@ -386,17 +369,10 @@ class SkatHandEvaluator:
             "winner": round_winner,
             "tricks_played": len(self.tricks_history),
         }
-        self._save_state(final_result=result)
+        self.save_state(final_result=result)
         return result
 
-    def _advance_turn(self) -> None:
-        if self.next_player is None:
-            return
-        idx = self.players.index(self.next_player)
-        self.next_player = self.players[(idx + 1) % len(self.players)]
-
-    def _save_state(self, final_result: Optional[Dict[str, object]] = None) -> None:
-        """Zapisuje aktualny stan rozdania do pliku JSON."""
+    def save_state(self, final_result=None):
         data = {
             "players": self.players,
             "bidding": {

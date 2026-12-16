@@ -6,16 +6,13 @@ import cv2
 from vosk import Model, KaldiRecognizer, SetLogLevel
 
 SetLogLevel(-1)
-plik = "video.MOV"
+plik = "licytacja_test.MOV"
 
 model = Model(lang="pl")
 rec = KaldiRecognizer(model, 16000)
 
-# Flaga -re wymusza odczyt audio w rzeczywistej prędkości filmu (1x)
 proces = subprocess.Popen(
-    ["ffmpeg", "-re", "-loglevel", "quiet", "-i", str(plik), "-ar", "16000", "-ac", "1", "-f", "s16le", "-"],
-    stdout=subprocess.PIPE
-)
+    ["ffmpeg", "-re", "-loglevel", "quiet", "-i", str(plik), "-ar", "16000", "-ac", "1", "-f", "s16le", "-"], stdout=subprocess.PIPE)
 
 # Transkrybcja głosu z filmu na tekst
 def transkrybuj():
@@ -34,14 +31,14 @@ threading.Thread(target=transkrybuj, daemon=True).start()
 
 # Wyświetlanie wideo w głównym wątku
 cap = cv2.VideoCapture(str(plik))
-cv2.namedWindow("Film", cv2.WINDOW_NORMAL)
+cv2.namedWindow("licytacja", cv2.WINDOW_NORMAL)
 start = time.perf_counter()
 
 while cap.isOpened():
     ok, klatka = cap.read()
     if not ok:
         break
-    cv2.imshow("Film", klatka)
+    cv2.imshow("licytacja", klatka)
     czas_filmu = cap.get(cv2.CAP_PROP_POS_MSEC) / 1000.0
     opoznienie = max(1, int((czas_filmu - (time.perf_counter() - start)) * 1000))
     if cv2.waitKey(opoznienie) & 0xFF == ord("q"):

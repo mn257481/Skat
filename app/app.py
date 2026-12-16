@@ -151,7 +151,6 @@ class SkatApp(QWidget):
 
         interval_ms = max(1, int(1000 / self.fps))
         self.timer.start(interval_ms)
-        self.log(f"Załadowano: {path.name} ({self.fps:.1f} FPS, {self.total_frames} klatek)")
         self._next_frame()
 
     # Open a file dialog and load the selected video file.

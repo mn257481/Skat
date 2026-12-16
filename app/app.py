@@ -28,6 +28,7 @@ from qfluentwidgets import (
     setThemeColor,
 )
 
+import mock_game
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_VIDEO = PROJECT_ROOT / "demos" / "1.mp4"
@@ -302,6 +303,8 @@ def main():
 
     window = SkatApp()
     window.show()
+    for x in mock_game.format_full_game_log():
+        window.log(x)
     sys.exit(app.exec())
 
 

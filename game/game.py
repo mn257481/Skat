@@ -59,9 +59,9 @@ class Card:
 
     def is_trump(self, game_type, trump_suit):
         if game_type == "grand":
-            return self.is_unter
+            return self.is_unter()
         if game_type == "suit":
-            return self.is_unter or self.suit == trump_suit
+            return self.is_unter() or self.suit == trump_suit
         return False
 
     def effective_suit(self, game_type, trump_suit):
@@ -72,7 +72,7 @@ class Card:
     # Obliczanie siły karty w danej lewie
     def strength_in_trick(self, lead_suit, game_type, trump_suit):
         # Najmocniejsze są zawsze Untery (w grach atutowych)
-        if self.is_unter:
+        if game_type in ("suit", "grand") and self.is_unter():
             return 100 + SILA_UNTEROW[self.suit]
 
         # Potem zwykłe karty w kolorze atutowym
@@ -190,6 +190,9 @@ class SkatHandEvaluator:
 
     # Ustalenie kontraktu (wyniki licytacji)
     def set_contract(self, declarer, game_type, trump_suit=None):
+        if declarer not in self.players:
+            return {"valid": False, "reason": "Nieznany gracz jako rozgrywający"}
+
         game_type = game_type.lower().strip()
         if game_type not in {"suit", "grand", "null"}:
             return {"valid": False, "reason": "Niepoprawny typ gry ('suit', 'grand', 'null')"}
@@ -358,8 +361,8 @@ class SkatHandEvaluator:
             declarer_won = False
             max_pts = max(self.player_points.values()) if self.player_points else 0
             top_players = [p for p, pts in self.player_points.items() if pts == max_pts]
-            round_winner = ", ".join(top_players)
-
+            round_winner = "Brak rozgrywającego"
+            
         result = {
             "player_points": dict(self.player_points),
             "declarer": self.declarer,
